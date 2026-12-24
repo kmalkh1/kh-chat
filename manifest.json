@@ -7,7 +7,8 @@
   "theme_color": "#000000",
   "icons": [
     {
-      "src": "IMG-20261224-WA0034.webp",
+      "src":
+      "IMG-20261224-WA0034.webp",
       "sizes": "1024x1024",
       "type": "image/webp",
       "purpose": "any"
