@@ -151,8 +151,7 @@ function showNotif(title, body){
     o.start(); o.stop(ctx.currentTime+0.25);
   }catch(e){}
   if(window.Notification && Notification.permission==='granted'){
-    new Notification(title,{body:body});
-  }
+   navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body:body,icon:'icon-192.png',vibrate:[200,100,200]})); 
 }
 document.getElementById('notifBtn').onclick=async function(){
   if(window.Notification){
