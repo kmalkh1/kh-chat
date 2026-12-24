@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KH Chat</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<style>
+*{box-sizing:border-box;font-family:sans-serif;-webkit-user-select:none;user-select:none}body{margin:0;background:#000;color:#fff}
+header{background:#000;color:#D4AF37;padding:10px 12px;font-weight:bold;font-size:19px;border-bottom:2px solid #D4AF37;display:flex;justify-content:space-between;align-items:center}
+header button{background:#D4AF37;border:none;padding:6px 12px;border-radius:20px;font-weight:bold}
+#topStatus{font-size:12px;color:#aaa;font-weight:normal;display:block}
+.tabs{display:flex}.tabs button{flex:1;padding:13px;border:none;background:#000;color:#fff;font-size:16px}.tabs button.active{background:#D4AF37;color:#000;font-weight:bold}
+#users{padding:10px;display:none}.user{background:#111;padding:10px;margin:7px 0;border-radius:12px;cursor:pointer;display:flex;align-items:center;gap:10px;border:1px solid #D4AF37}
+.user img{width:42px;height:42px;border-radius:50%;object-fit:cover}
+.avaWrap{position:relative;flex-shrink:0}.dot{position:absolute;bottom:0;left:0;width:13px;height:13px;border-radius:50%;border:2px solid #111}
+.dot.on{background:#22c55e}.dot.off{background:#666}
+.userInfo{flex:1}.userStatus{font-size:12px;color:#aaa}.userStatus.on{color:#22c55e}
+#chat{height:62vh;overflow-y:auto;padding:12px;background:#0a0a0a;padding-bottom:90px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:80%;padding:8px 12px;border-radius:16px;display:flex;flex-direction:column}.msg .name{font-size:11px;font-weight:bold;color:#b8860b}
+.msg .text{color:#000;word-wrap:break-word}.msg .time{font-size:10px;color:#555;text-align:left}
+.msg.other{background:#fff;align-self:flex-start;flex-direction:row;gap:8px}.msg.me{background:#D4AF37;align-self:flex-end}.msg.me .name{display:none}
+.msg img.ava{width:30px;height:30px;border-radius:50%;object-fit:cover}.msg img.sentImg{width:100%;max-width:220px;border-radius:12px;pointer-events:none}
+.msg video{width:100%;max-width:240px;border-radius:12px;background:#000}.msg audio{width:170px}
+.inputBox{display:flex;gap:5px;padding:10px;background:#111;position:fixed;bottom:0;left:0;right:0;border-top:2px solid #D4AF37;align-items:center}
+.inputBox input{flex:1;padding:12px;border-radius:20px;border:1px solid #D4AF37;background:#fff;color:#000}
+.inputBox button{background:#D4AF37;border:none;width:40px;height:40px;border-radius:50%;font-weight:bold;flex-shrink:0}
+#uploadStatus{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#D4AF37;color:#000;padding:8px 16px;border-radius:20px;font-weight:bold;display:none;z-index:99}
+#login{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:10;padding:20px}
+#login h2{font-size:42px;margin:0}#login h2 span{color:#D4AF37}#login p{color:#aaa;margin:0}
+#login input{padding:16px;border-radius:30px;border:1.5px solid #D4AF37;width:85%;max-width:350px;background:#000;color:#fff;text-align:center;font-size:18px}
+#login button{background:#D4AF37;border:none;padding:14px 45px;border-radius:30px;font-weight:bold;font-size:19px}
+#avaPreview{width:90px;height:90px;border-radius:50%;object-fit:cover;border:3px solid #D4AF37;display:none}
+#avaBtn{background:#111!important;color:#D4AF37!important;border:1px solid #D4AF37!important;padding:10px 20px!important;font-size:15px!important}
+</style></head><body>
+<div id="uploadStatus"></div>
+<div id="login"><h2><span>KH</span> Chat</h2><p>اكتب اسمك عشان تدخل</p><img id="avaPreview">
+<input type="file" id="avaFile" accept="image/*" hidden><button id="avaBtn">📸 اختار صورة بروفايل</button>
+<input id="myName" placeholder="اسمك..."><button id="loginBtn">🔥 دخول</button></div>
+<header><div><span id="topTitle">KH - العامة ✨</span><span id="topStatus"></span></div><button id="changeBtn">📸 صورتي</button></header>
+<div class="tabs"><button id="tabPublic" class="active">العامة</button><button id="tabPrivate">الخاص 🔒</button></div>
+<div id="users"></div><div id="chat"></div>
+<div class="inputBox"><input id="msgInput" placeholder="اكتب رسالة...">
+<input type="file" id="audioFile" accept="audio/*" hidden><input type="file" id="mediaFile" accept="image/*,video/*" hidden>
+<button id="mediaBtn">📷</button><button id="micBtn">🎤</button><button id="sendBtn">➤</button></div>
+<script>
+const firebaseConfig={apiKey:"AIzaSyCmfEkFx-byqiSu56RHbCuYerXA0i_WsSM",authDomain:"kh-chat-8d5dc.firebaseapp.com",databaseURL:"https://kh-chat-8d5dc-default-rtdb.firebaseio.com",projectId:"kh-chat-8d5dc",storageBucket:"kh-chat-8d5dc.firebasestorage.app",messagingSenderId:"692864865036",appId:"1:692864865036:web:5a059e3f1ea0d64c286f29"};
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+const db=firebase.database();
+let myName=localStorage.getItem('kh_name')||'',myAvatar=localStorage.getItem('kh_avatar')||'',currentTab='public',privateWith='',allUsers={},currentPath='public',pressTimer=null;
+if(myName){login.style.display='none';document.getElementById('myName').value=myName}
+if(myAvatar){avaPreview.src=myAvatar;avaPreview.style.display='block'}
+changeBtn.onclick=()=>login.style.display='flex';
+avaBtn.onclick=()=>avaFile.click();
+avaFile.onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=ev=>{myAvatar=ev.target.result;localStorage.setItem('kh_avatar',myAvatar);avaPreview.src=myAvatar;avaPreview.style.display='block';setOnline()};r.readAsDataURL(f)};
+function setOnline(){
+  if(!myName)return;
+  let ref=db.ref('users/'+myName);
+  db.ref('.info/connected').on('value',s=>{
+    if(s.val()==true){
+      ref.onDisconnect().update({online:false,lastSeen:Date.now()});
+      ref.update({name:myName,online:true,avatar:myAvatar||'',lastSeen:Date.now()});
+    }
+  });
+}
+function doLogin(){let n=document.getElementById('myName').value.trim();if(!n)return alert('اكتب اسمك اول');myName=n;localStorage.setItem('kh_name',n);login.style.display='none';setOnline();listen()}
+loginBtn.onclick=doLogin;
+tabPublic.onclick=()=>showTab('public');tabPrivate.onclick=()=>showTab('private');sendBtn.onclick=sendMsg;
+function showTab(t){currentTab=t;privateWith='';tabPublic.classList.toggle('active',t=='public');tabPrivate.classList.toggle('active',t=='private');users.style.display=t=='private'?'block':'none';topTitle.innerText=t=='public'?'KH - العامة ✨':'KH - الخاص';topStatus.innerText='';listen()}
+function openPrivate(n){privateWith=n;users.style.display='none';topTitle.innerText=n;updateTopStatus();listen()}
+function updateTopStatus(){
+  if(!privateWith)return;
+  let u=allUsers[privateWith]||{};
+  topStatus.innerHTML=u.online?'🟢 أونلاين هسي':'⚪ آخر ظهور '+(u.lastSeen?formatTime(u.lastSeen):'من زمان');
+  topStatus.style.color=u.online?'#22c55e':'#aaa';
+}
+function getPrivKey(a,b){return 'private_'+[a,b].sort().join('_')}
+function sendData(d){if(currentTab=='public')db.ref('public').push(d);else{if(!privateWith)return alert('اختار زول اول');db.ref(getPrivKey(myName,privateWith)).push(d)}}
+function sendMsg(){let t=msgInput.value.trim();if(!t)return;sendData({name:myName,text:t,time:Date.now(),avatar:myAvatar||''});msgInput.value=''}
+function showStatus(t){uploadStatus.innerText=t;uploadStatus.style.display='block'}
+function hideStatus(){uploadStatus.style.display='none'}
+function startPress(key){pressTimer=setTimeout(()=>{if(confirm('تحذف الرسالة دي؟ 🗑️'))db.ref(currentPath+'/'+key).remove()},600)}
+function endPress(){clearTimeout(pressTimer)}
+micBtn.onclick=()=>audioFile.click();
+audioFile.onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=ev=>sendData({name:myName,time:Date.now(),avatar:myAvatar||'',audio:ev.target.result});r.readAsDataURL(f);e.target.value=''};
+function compressImage(file){return new Promise(res=>{let img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let c=document.createElement('canvas'),max=800,w=img.width,h=img.height;if(w>max){h=h*max/w;w=max}if(h>max){w=w*max/h;h=max}c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);res(c.toDataURL('image/jpeg',.7))};img.src=url})}
+function compressVideo(file){return new Promise((resolve,reject)=>{
+  let v=document.createElement('video');v.src=URL.createObjectURL(file);v.playsInline=true;v.style.display='none';document.body.appendChild(v);
+  v.onloadedmetadata=async()=>{
+    if(v.duration>31){v.remove();return reject('long')}
+    let scale=Math.min(1,360/v.videoWidth),c=document.createElement('canvas');
+    c.width=Math.round(v.videoWidth*scale/2)*2;c.height=Math.round(v.videoHeight*scale/2)*2;
+    let ctx=c.getContext('2d'),stream=c.captureStream(24);
+    try{let vs=v.captureStream?v.captureStream():v.mozCaptureStream();vs.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
+    let mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?'video/webm;codecs=vp8,opus':'video/webm';
+    let rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:300000,audioBitsPerSecond:32000}),chunks=[];
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{let blob=new Blob(chunks,{type:'video/webm'}),r=new FileReader();r.onload=()=>{v.remove();resolve(r.result)};r.readAsDataURL(blob)};
+    let draw=()=>{if(!v.ended&&!v.paused){ctx.drawImage(v,0,0,c.width,c.height);showStatus('جاري ضغط الفيديو '+Math.round(v.currentTime/v.duration*100)+'% ⏳ ما تقفل الصفحة');requestAnimationFrame(draw)}};
+    v.onended=()=>rec.stop();rec.start(500);await v.play();draw();
+  };v.onerror=()=>reject('bad');
+})}
+mediaBtn.onclick=()=>mediaFile.click();
+mediaFile.onchange=async e=>{
+  let f=e.target.files[0];if(!f)return;
+  try{
+    if(f.type.startsWith('image')){showStatus('جاري ارسال الصورة... ⏳');let img=await compressImage(f);sendData({name:myName,time:Date.now(),avatar:myAvatar||'',image:img})}
+    else{showStatus('جاري ضغط الفيديو 0% ⏳');let vid=await compressVideo(f);showStatus('جاري ارسال الفيديو... ⏳');sendData({name:myName,time:Date.now(),avatar:myAvatar||'',video:vid})}
+    hideStatus();
+  }catch(err){hideStatus();alert(err=='long'?'الفيديو طويل! ارسل اقل من 30 ثانية':'الفيديو ده ما اشتغل، جرب فيديو تاني قصير')}
+  e.target.value='';
+};
+function formatTime(t){let d=new Date(t),h=d.getHours(),m=('0'+d.getMinutes()).slice(-2),ap=h>=12?'م':'ص';h=h%12||12;return h+':'+m+' '+ap}
+function listen(){
+  db.ref('users').off();db.ref('users').on('value',s=>{allUsers=s.val()||{};updateTopStatus();if(currentTab=='private'&&!privateWith)renderUsers()});
+  function renderUsers(){
+    let list=Object.keys(allUsers).filter(u=>u!=myName).sort((a,b)=>(allUsers[b].online?1:0)-(allUsers[a].online?1:0));
+    users.innerHTML=list.length?list.map(u=>{
+      let user=allUsers[u],on=user.online;
+      return `<div class="user" onclick="openPrivate('${u}')"><div class="avaWrap"><img src="${user.avatar||'https://via.placeholder.com/42'}"><span class="dot ${on?'on':'off'}"></span></div><div class="userInfo"><div>${u}</div><div class="userStatus ${on?'on':''}">${on?'🟢 أونلاين':'⚪ آخر ظهور '+(user.lastSeen?formatTime(user.lastSeen):'من زمان')}</div></div><span>دردشة →</span></div>`;
+    }).join(''):'<p style="text-align:center;color:#D4AF37">لسه مافي ناس</p>';
+  }
+  if(currentTab=='private'&&!privateWith){renderUsers();chat.innerHTML='<p style="text-align:center;color:#D4AF37;margin-top:30px">اختار زول عشان تبدأ خاص 🔒</p>';return}
+  currentPath=currentTab=='public'?'public':getPrivKey(myName,privateWith);
+  db.ref(currentPath).off();db.ref(currentPath).on('value',s=>{
+    let msgs=Object.entries(s.val()||{}).map(([key,m])=>({key,...m})).sort((a,b)=>a.time-b.time);
+    chat.innerHTML=msgs.map(m=>{
+      let content=m.image?`<img class="sentImg" src="${m.image}">`:m.video?`<video controls playsinline src="${m.video}"></video>`:m.audio?`<audio controls src="${m.audio}"></audio>`:`<div class="text">${m.text||''}</div>`;
+      let press=m.name==myName?`ontouchstart="startPress('${m.key}')" ontouchend="endPress()" onmousedown="startPress('${m.key}')" onmouseup="endPress()" oncontextmenu="event.preventDefault();startPress('${m.key}');endPress()"`:'';
+      return m.name==myName?`<div class="msg me" ${press}><div class="name">${m.name}</div>${content}<div class="time">${formatTime(m.time)} ✓✓</div></div>`
+      :`<div class="msg other"><img class="ava" src="${m.avatar||'https://via.placeholder.com/32'}"><div style="flex:1"><div class="name">${m.name}</div>${content}<div class="time">${formatTime(m.time)}</div></div></div>`;
+    }).join('');chat.scrollTop=chat.scrollHeight;
+  });
+}
+if(myName){setOnline();listen()}
+msgInput.onkeydown=e=>{if(e.key=='Enter')sendMsg()};
+</script></body></html>
