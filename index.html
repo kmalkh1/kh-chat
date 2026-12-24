@@ -133,4 +133,49 @@ function listen(){
 }
 if(myName){setOnline();listen()}
 msgInput.onkeydown=e=>{if(e.key=='Enter')sendMsg()};
+</script> <div id="notifToast" style="position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#D4AF37;color:#000;padding:12px 18px;border-radius:20px;font-weight:bold;display:none;z-index:999;box-shadow:0 4px 20px #000;text-align:center;max-width:90%"></div>
+<button id="notifBtn" style="position:fixed;bottom:85px;left:12px;background:#D4AF37;color:#000;border:none;width:48px;height:48px;border-radius:50%;font-size:22px;z-index:998;box-shadow:0 4px 15px #000">🔔</button>
+<script>
+let notifStart = Date.now();
+function showNotif(title, body){
+  let t=document.getElementById('notifToast');
+  t.innerText=title+'\n'+body; t.style.display='block';
+  setTimeout(()=>t.style.display='none',4000);
+  if(navigator.vibrate) navigator.vibrate([200,100,200]);
+  try{
+    let ctx=new (window.AudioContext||window.webkitAudioContext)();
+    let o=ctx.createOscillator(), g=ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value=880; g.gain.value=0.15;
+    o.start(); o.stop(ctx.currentTime+0.25);
+  }catch(e){}
+  if(window.Notification && Notification.permission==='granted'){
+    new Notification(title,{body:body});
+  }
+}
+document.getElementById('notifBtn').onclick=async function(){
+  if(window.Notification){
+    let p=await Notification.requestPermission();
+    if(p==='granted') showNotif('🔔 الإشعارات اشتغلت','حيجيك تنبيه مع أي رسالة جديدة');
+    else alert('لازم توافق على الإشعارات من المتصفح');
+  }else{
+    showNotif('🔔 التنبيه شغال','حيظهر ليك جوه الشات مع صوت واهتزاز');
+  }
+};
+function watchPath(path,label){
+  db.ref(path).limitToLast(1).on('child_added',snap=>{
+    let m=snap.val(); if(!m) return;
+    if(m.time>notifStart && m.name!==myName){
+      showNotif(label+' من '+m.name, m.text||'📷 أرسل صورة أو فيديو أو صوت');
+    }
+  });
+}
+watchPath('public','💬 رسالة في العامة');
+let watched={};
+db.ref().on('child_added',snap=>{
+  let k=snap.key;
+  if(k.startsWith('private_') && k.includes(myName) && !watched[k]){
+    watched[k]=true; watchPath(k,'🔒 رسالة خاصة');
+  }
+});
 </script></body></html>
