@@ -185,3 +185,25 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
 }
 </script></body></html>
+<script>
+let rec=null,chunks=[],recording=false;
+micBtn.onclick=async()=>{
+ if(recording){rec.stop();return;}
+ try{
+  let stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  let mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':'';
+  rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+  chunks=[];
+  rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=()=>{
+   recording=false;micBtn.innerText='🎤';
+   stream.getTracks().forEach(t=>t.stop());
+   let blob=new Blob(chunks,{type:rec.mimeType});
+   let r=new FileReader();
+   r.onload=ev=>sendData({name:myName,time:Date.now(),avatar:myAvatar||'',audio:ev.target.result});
+   r.readAsDataURL(blob);
+  };
+  rec.start();recording=true;micBtn.innerText='⏹️';
+ }catch(e){alert('اسمح للمايك أولاً');}
+};
+</script>
