@@ -178,4 +178,9 @@ db.ref().on('child_added',snap=>{
     watched[k]=true; watchPath(k,'🔒 رسالة خاصة');
   }
 });
+</script><link rel="manifest" href="manifest.json">
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
 </script></body></html>
