@@ -170,14 +170,7 @@ function watchPath(path,label){
     }
   });
 }
-watchPath('public','💬 رسالة في العامة');
-let watched={};
-db.ref().on('child_added',snap=>{
-  let k=snap.key;
-  if(k.startsWith('private_') && k.includes(myName) && !watched[k]){
-    watched[k]=true; watchPath(k,'🔒 رسالة خاصة');
-  }
-});
+watchPath('public','💬 رسالة في العا
 </script><link rel="manifest" href="manifest.json">
 <script>
 if ('serviceWorker' in navigator) {
