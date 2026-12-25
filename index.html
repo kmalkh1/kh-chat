@@ -122,7 +122,7 @@ function listen(){
   }
   if(currentTab=='private'&&!privateWith){renderUsers();chat.innerHTML='<p style="text-align:center;color:#D4AF37;margin-top:30px">اختار زول عشان تبدأ خاص 🔒</p>';return}
   currentPath=currentTab=='public'?'public':getPrivKey(myName,privateWith);
-  db.ref(currentPath).off();db.ref(currentPath).limitToLast(50). on('value',s=>{
+  db.ref(currentPath).off();db.ref(currentPath).on('value',s=>{
     let msgs=Object.entries(s.val()||{}).map(([key,m])=>({key,...m})).sort((a,b)=>a.time-b.time);
     chat.innerHTML=msgs.map(m=>{
       let content=m.image?`<img class="sentImg" src="${m.image}">`:m.video?`<video controls playsinline src="${m.video}"></video>`:m.audio?`<audio controls src="${m.audio}"></audio>`:`<div class="text">${m.text||''}</div>`;
